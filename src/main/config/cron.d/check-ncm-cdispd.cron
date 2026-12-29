@@ -1,4 +1,4 @@
-#  cron to check if ${project.artifactId} daemon is alive and restart it if needed
+# Log the daemon state hourly. The systemd unit handles crash recovery.
 #
 10 * * * * root (date --iso-8601=seconds; PATH=/sbin:/bin:/usr/sbin:/usr/bin; /usr/quattor/scripts/check-${project.artifactId}) >> /var/log/check-${project.artifactId}.cron.log 2>&1
 

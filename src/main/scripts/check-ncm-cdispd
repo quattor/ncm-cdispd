@@ -8,23 +8,32 @@
 # ${developer-info}
 # ${author-info}
 
-service=/sbin/service
 daemon=${project.artifactId}
 
-#echo Checking $daemon status...
-${service} $daemon status > /dev/null
-status=$?
-if [ $status -eq 2 -o $status -eq 1 ]         # Daemon is dead
-then
-  echo "Restarting $daemon..."
-  # First ensure that we have a good profile in the expected format in case of a problem before
-  ccm-fetch --force
-  ${service} $daemon start
-elif [ $status -eq 3 ]
-then
-  echo "Daemon $daemon has been intentionally stopped. Not restarted."
-elif [ $status -ne 0 ]
-then
-  echo "$0: internal error during daemon $daemon check ($service returned unhandled status $status)"
+# systemctl status returns 3 for both failed and inactive units. Leave
+# recovery to systemd so this check cannot race a restart or manual stop.
+if ! state=$(/bin/systemctl show --property=LoadState --property=ActiveState "$daemon.service"); then
+    echo "Cannot determine the state of $daemon" >&2
+    exit 1
 fi
 
+if ! grep -qx 'LoadState=loaded' <<< "$state"; then
+    echo "Cannot load the unit for $daemon: $state" >&2
+    exit 1
+fi
+
+case "$(grep '^ActiveState=' <<< "$state")" in
+    ActiveState=active|ActiveState=reloading|ActiveState=activating|ActiveState=deactivating)
+        ;;
+    ActiveState=inactive)
+        echo "Daemon $daemon is inactive."
+        ;;
+    ActiveState=failed)
+        echo "Daemon $daemon has failed." >&2
+        exit 1
+        ;;
+    *)
+        echo "Unexpected state for $daemon: $state" >&2
+        exit 1
+        ;;
+esac
