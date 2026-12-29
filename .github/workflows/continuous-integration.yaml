@@ -2,6 +2,9 @@ name: Run Tests
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   standard-maven:
     uses: quattor/release/.github/workflows/maven-tests.yaml@main
